@@ -26,6 +26,13 @@ jobs:
             terraform -chdir="$m" init -backend=false -input=false
             terraform -chdir="$m" test
           done
+      - name: Plan every environment (mocked)
+        run: |
+          for f in terraform.tfvars environments/*.tfvars; do
+            echo "::group::$f"
+            terraform test -var-file="$f"
+            echo "::endgroup::"
+          done
       - uses: terraform-linters/setup-tflint@v4
         with:
           tflint_version: v0.53.0
