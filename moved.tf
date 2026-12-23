@@ -1,6 +1,8 @@
 # Resources were renamed to snake_case, then moved into modules. These blocks
 # let a state from any earlier version follow along instead of destroying and
 # recreating everything. The subnet keys assume the default terraform.tfvars.
+# The single server (instance, network interface, elastic IP, security group)
+# was replaced by the load-balanced group, so those are destroyed on upgrade.
 
 moved {
   from = aws_vpc.prod-vpc
@@ -28,26 +30,6 @@ moved {
 }
 
 moved {
-  from = aws_security_group.allow_web
-  to   = aws_security_group.web
-}
-
-moved {
-  from = aws_network_interface.web-server-nic
-  to   = aws_network_interface.web
-}
-
-moved {
-  from = aws_eip.one
-  to   = aws_eip.web
-}
-
-moved {
-  from = aws_instance.web-server-instance
-  to   = aws_instance.web
-}
-
-moved {
   from = aws_vpc.main
   to   = module.network.aws_vpc.this
 }
@@ -70,26 +52,6 @@ moved {
 moved {
   from = aws_route_table_association.public
   to   = module.network.aws_route_table_association.public["prod_subnet"]
-}
-
-moved {
-  from = aws_security_group.web
-  to   = module.web.aws_security_group.web
-}
-
-moved {
-  from = aws_network_interface.web
-  to   = module.web.aws_network_interface.web
-}
-
-moved {
-  from = aws_eip.web
-  to   = module.web.aws_eip.web
-}
-
-moved {
-  from = aws_instance.web
-  to   = module.web.aws_instance.web
 }
 
 moved {

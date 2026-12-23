@@ -1,11 +1,14 @@
-output "public_ip" {
-  value = aws_eip.web.public_ip
+output "url" {
+  description = "Public URL of the load balancer."
+  value       = "http://${aws_lb.web.dns_name}"
 }
 
-output "private_ip" {
-  value = aws_instance.web.private_ip
+output "alb_dns_name" {
+  description = "DNS name of the load balancer, for a CNAME or alias record."
+  value       = aws_lb.web.dns_name
 }
 
-output "instance_id" {
-  value = aws_instance.web.id
+output "asg_name" {
+  description = "Name of the Auto Scaling group."
+  value       = aws_autoscaling_group.web.name
 }

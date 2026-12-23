@@ -9,11 +9,14 @@ module "network" {
 module "web" {
   source = "./modules/web"
 
-  name          = var.name
-  vpc_id        = module.network.vpc_id
-  subnet_id     = module.network.subnet_ids[0]
-  instance_type = var.instance_type
+  name             = var.name
+  vpc_id           = module.network.vpc_id
+  subnet_ids       = module.network.subnet_ids
+  instance_type    = var.instance_type
+  min_size         = var.min_size
+  max_size         = var.max_size
+  desired_capacity = var.desired_capacity
 
-  # The elastic IP needs the internet gateway attached first.
+  # Servers need the internet gateway in place to install packages on boot.
   depends_on = [module.network]
 }

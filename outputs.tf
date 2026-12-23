@@ -1,16 +1,16 @@
-output "server_public_ip" {
-  description = "Elastic IP of the web server. Open http://<this> in a browser."
-  value       = module.web.public_ip
+output "url" {
+  description = "Open this in a browser. Refresh a few times to see different servers answer."
+  value       = module.web.url
 }
 
-output "server_private_ip" {
-  description = "Private IP inside the VPC."
-  value       = module.web.private_ip
+output "asg_name" {
+  description = "Auto Scaling group name, for the console or the AWS CLI."
+  value       = module.web.asg_name
 }
 
-output "server_id" {
-  description = "EC2 instance ID. Shell in with: aws ssm start-session --target <this>"
-  value       = module.web.instance_id
+output "vpc_id" {
+  description = "ID of the VPC."
+  value       = module.network.vpc_id
 }
 
 output "subnet_ids" {

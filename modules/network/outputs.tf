@@ -1,5 +1,6 @@
 output "vpc_id" {
-  value = aws_vpc.this.id
+  description = "ID of the VPC."
+  value       = aws_vpc.this.id
 }
 
 output "subnet_ids" {
@@ -8,5 +9,6 @@ output "subnet_ids" {
 }
 
 output "availability_zones" {
-  value = distinct([for s in aws_subnet.public : s.availability_zone])
+  description = "Availability zones the subnets ended up in."
+  value       = distinct([for s in aws_subnet.public : s.availability_zone])
 }
