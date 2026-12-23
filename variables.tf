@@ -23,7 +23,7 @@ variable "vpc_cidr" {
 }
 
 variable "subnet_prefix" {
-  description = "Public subnets to create, one per availability zone in turn. The server goes in the first."
+  description = "Public subnets to create, one per availability zone in turn. At least two, for the load balancer."
   type = list(object({
     cidr_block = string
     name       = string
@@ -31,7 +31,25 @@ variable "subnet_prefix" {
 }
 
 variable "instance_type" {
-  description = "EC2 instance type for the web server."
+  description = "EC2 instance type for the web servers."
   type        = string
   default     = "t3.micro"
+}
+
+variable "min_size" {
+  description = "Fewest web servers to run."
+  type        = number
+  default     = 2
+}
+
+variable "max_size" {
+  description = "Most web servers to scale out to."
+  type        = number
+  default     = 4
+}
+
+variable "desired_capacity" {
+  description = "Web servers to start with."
+  type        = number
+  default     = 2
 }
