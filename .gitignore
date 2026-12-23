@@ -4,3 +4,6 @@
 crash.log
 *.tfplan
 .terraform.tfstate.lock.info
+
+# Modules are tested on their own; their lock files are throwaway.
+modules/*/.terraform.lock.hcl
