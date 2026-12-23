@@ -30,6 +30,17 @@ variable "subnet_prefix" {
   }))
 }
 
+variable "az_count" {
+  description = "How many availability zones to spread the subnets over."
+  type        = number
+  default     = 2
+
+  validation {
+    condition     = var.az_count >= 2
+    error_message = "The load balancer needs at least two availability zones."
+  }
+}
+
 variable "instance_type" {
   description = "EC2 instance type for the web servers."
   type        = string

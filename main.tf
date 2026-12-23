@@ -4,6 +4,7 @@ module "network" {
   name     = var.name
   vpc_cidr = var.vpc_cidr
   subnets  = var.subnet_prefix
+  az_count = var.az_count
 }
 
 module "web" {
