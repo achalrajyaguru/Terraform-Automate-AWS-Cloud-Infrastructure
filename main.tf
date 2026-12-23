@@ -50,15 +50,25 @@ resource "aws_route_table" "prod-route-table" {
   }
 }
 
-# 4. Create a Subnet 
+# 4. Create a Subnet
+# terraform.tfvars always set subnet_prefix but it was never declared, so
+# Terraform warned and ignored it. Now the first entry drives the subnet.
+
+variable "subnet_prefix" {
+  description = "Subnets to create: a CIDR block and a name for each."
+  type = list(object({
+    cidr_block = string
+    name       = string
+  }))
+}
 
 resource "aws_subnet" "subnet-1" {
   vpc_id            = aws_vpc.prod-vpc.id
-  cidr_block        = "10.0.1.0/24"
+  cidr_block        = var.subnet_prefix[0].cidr_block
   availability_zone = "us-east-1a"
 
   tags = {
-    Name = "prod-subnet"
+    Name = var.subnet_prefix[0].name
   }
 }
 
@@ -130,8 +140,20 @@ output "server_public_ip" {
 
 # 9. Create Ubuntu server and install/enable apache2
 
+# The old hard-coded AMI was a 2020 Ubuntu 18.04 image that only existed in
+# us-east-1. Look up the latest Ubuntu 24.04 from Canonical instead.
+data "aws_ami" "ubuntu" {
+  most_recent = true
+  owners      = ["099720109477"] # Canonical
+
+  filter {
+    name   = "name"
+    values = ["ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-*"]
+  }
+}
+
 resource "aws_instance" "web-server-instance" {
-  ami               = "ami-085925f297f89fce1"
+  ami               = data.aws_ami.ubuntu.id
   instance_type     = "t2.micro"
   availability_zone = "us-east-1a"
   key_name          = "main-key"
