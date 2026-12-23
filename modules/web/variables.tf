@@ -42,3 +42,9 @@ variable "desired_capacity" {
     error_message = "desired_capacity must be between min_size and max_size."
   }
 }
+
+variable "cpu_target" {
+  description = "Average CPU percentage the group scales to hold."
+  type        = number
+  default     = 50
+}

@@ -182,6 +182,20 @@ resource "aws_autoscaling_group" "web" {
   }
 }
 
+# Add servers when average CPU stays above the target, remove them when it drops.
+resource "aws_autoscaling_policy" "cpu" {
+  name                   = "${var.name}-cpu-target"
+  autoscaling_group_name = aws_autoscaling_group.web.name
+  policy_type            = "TargetTrackingScaling"
+
+  target_tracking_configuration {
+    predefined_metric_specification {
+      predefined_metric_type = "ASGAverageCPUUtilization"
+    }
+    target_value = var.cpu_target
+  }
+}
+
 # ---------------------------------------------------------------- load balancer
 
 resource "aws_lb" "web" {
