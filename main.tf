@@ -1,71 +1,57 @@
-terraform {
-  required_version = ">= 1.7"
-
-  required_providers {
-    aws = {
-      source  = "hashicorp/aws"
-      version = "~> 6.0"
-    }
-  }
+data "aws_availability_zones" "available" {
+  state = "available"
 }
 
-# Credentials come from the usual AWS places (aws configure / AWS_PROFILE /
-# environment variables), never from this file.
-provider "aws" {
-  region = "us-east-1"
+locals {
+  # First AZ of whatever region is configured, instead of a hard-coded
+  # us-east-1a that breaks as soon as the region changes.
+  az = data.aws_availability_zones.available.names[0]
+
+  # The server's fixed private IP: host .50 of the first subnet.
+  server_ip = cidrhost(var.subnet_prefix[0].cidr_block, 50)
 }
+
 # 1. Create vpc
 
-resource "aws_vpc" "prod-vpc" {
-  cidr_block = "10.0.0.0/16"
+resource "aws_vpc" "main" {
+  cidr_block = var.vpc_cidr
   tags = {
-    Name = "production"
+    Name = var.name
   }
 }
 
 # 2. Create Internet Gateway
 
-resource "aws_internet_gateway" "gw" {
-  vpc_id = aws_vpc.prod-vpc.id
-
+resource "aws_internet_gateway" "main" {
+  vpc_id = aws_vpc.main.id
 
 }
 # 3. Create Custom Route Table
 
-resource "aws_route_table" "prod-route-table" {
-  vpc_id = aws_vpc.prod-vpc.id
+resource "aws_route_table" "public" {
+  vpc_id = aws_vpc.main.id
 
   route {
     cidr_block = "0.0.0.0/0"
-    gateway_id = aws_internet_gateway.gw.id
+    gateway_id = aws_internet_gateway.main.id
   }
 
   route {
     ipv6_cidr_block = "::/0"
-    gateway_id      = aws_internet_gateway.gw.id
+    gateway_id      = aws_internet_gateway.main.id
   }
 
   tags = {
-    Name = "Prod"
+    Name = "${var.name}-public"
   }
 }
 
 # 4. Create a Subnet
-# terraform.tfvars always set subnet_prefix but it was never declared, so
-# Terraform warned and ignored it. Now the first entry drives the subnet.
 
-variable "subnet_prefix" {
-  description = "Subnets to create: a CIDR block and a name for each."
-  type = list(object({
-    cidr_block = string
-    name       = string
-  }))
-}
-
-resource "aws_subnet" "subnet-1" {
-  vpc_id            = aws_vpc.prod-vpc.id
+resource "aws_subnet" "public" {
+  vpc_id            = aws_vpc.main.id
   cidr_block        = var.subnet_prefix[0].cidr_block
-  availability_zone = "us-east-1a"
+  availability_zone = local.az
 
   tags = {
     Name = var.subnet_prefix[0].name
@@ -73,15 +59,15 @@ resource "aws_subnet" "subnet-1" {
 }
 
 # 5. Associate subnet with Route Table
-resource "aws_route_table_association" "a" {
-  subnet_id      = aws_subnet.subnet-1.id
-  route_table_id = aws_route_table.prod-route-table.id
+resource "aws_route_table_association" "public" {
+  subnet_id      = aws_subnet.public.id
+  route_table_id = aws_route_table.public.id
 }
 # 6. Create Security Group to allow port 22,80,443
-resource "aws_security_group" "allow_web" {
+resource "aws_security_group" "web" {
   name        = "allow_web_traffic"
   description = "Allow Web inbound traffic"
-  vpc_id      = aws_vpc.prod-vpc.id
+  vpc_id      = aws_vpc.main.id
 
   ingress {
     description = "HTTPS"
@@ -113,29 +99,25 @@ resource "aws_security_group" "allow_web" {
   }
 
   tags = {
-    Name = "allow_web"
+    Name = "${var.name}-web"
   }
 }
 
 # 7. Create a network interface with an ip in the subnet that was created in step 4
 
-resource "aws_network_interface" "web-server-nic" {
-  subnet_id       = aws_subnet.subnet-1.id
-  private_ips     = ["10.0.1.50"]
-  security_groups = [aws_security_group.allow_web.id]
+resource "aws_network_interface" "web" {
+  subnet_id       = aws_subnet.public.id
+  private_ips     = [local.server_ip]
+  security_groups = [aws_security_group.web.id]
 
 }
 # 8. Assign an elastic IP to the network interface created in step 7
 
-resource "aws_eip" "one" {
+resource "aws_eip" "web" {
   domain                    = "vpc"
-  network_interface         = aws_network_interface.web-server-nic.id
-  associate_with_private_ip = "10.0.1.50"
-  depends_on                = [aws_internet_gateway.gw]
-}
-
-output "server_public_ip" {
-  value = aws_eip.one.public_ip
+  network_interface         = aws_network_interface.web.id
+  associate_with_private_ip = local.server_ip
+  depends_on                = [aws_internet_gateway.main]
 }
 
 # 9. Create Ubuntu server and install/enable apache2
@@ -152,15 +134,15 @@ data "aws_ami" "ubuntu" {
   }
 }
 
-resource "aws_instance" "web-server-instance" {
+resource "aws_instance" "web" {
   ami               = data.aws_ami.ubuntu.id
-  instance_type     = "t2.micro"
-  availability_zone = "us-east-1a"
-  key_name          = "main-key"
+  instance_type     = var.instance_type
+  availability_zone = local.az
+  key_name          = var.key_name
 
   network_interface {
     device_index         = 0
-    network_interface_id = aws_network_interface.web-server-nic.id
+    network_interface_id = aws_network_interface.web.id
   }
 
   user_data = <<-EOF
@@ -171,17 +153,6 @@ resource "aws_instance" "web-server-instance" {
                 sudo bash -c 'echo your very first web server > /var/www/html/index.html'
                 EOF
   tags = {
-    Name = "web-server"
+    Name = "${var.name}-server"
   }
-}
-
-
-
-output "server_private_ip" {
-  value = aws_instance.web-server-instance.private_ip
-
-}
-
-output "server_id" {
-  value = aws_instance.web-server-instance.id
 }
