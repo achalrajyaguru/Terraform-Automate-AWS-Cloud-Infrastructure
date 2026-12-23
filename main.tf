@@ -1,3 +1,14 @@
+terraform {
+  required_version = ">= 1.7"
+
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 6.0"
+    }
+  }
+}
+
 provider "aws" {
   region     = "us-east-1"
   access_key = "specify your access key"
@@ -107,7 +118,7 @@ resource "aws_network_interface" "web-server-nic" {
 # 8. Assign an elastic IP to the network interface created in step 7
 
 resource "aws_eip" "one" {
-  vpc                       = true
+  domain                    = "vpc"
   network_interface         = aws_network_interface.web-server-nic.id
   associate_with_private_ip = "10.0.1.50"
   depends_on                = [aws_internet_gateway.gw]
