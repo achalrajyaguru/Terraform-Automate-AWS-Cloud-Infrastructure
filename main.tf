@@ -1,9 +1,22 @@
+data "aws_availability_zones" "available" {
+  state = "available"
+}
+
+locals {
+  # First AZ of whatever region is configured, instead of a hard-coded
+  # us-east-1a that breaks as soon as the region changes.
+  az = data.aws_availability_zones.available.names[0]
+
+  # The server's fixed private IP: host .50 of the first subnet.
+  server_ip = cidrhost(var.subnet_prefix[0].cidr_block, 50)
+}
+
 # 1. Create vpc
 
 resource "aws_vpc" "prod-vpc" {
-  cidr_block = "10.0.0.0/16"
+  cidr_block = var.vpc_cidr
   tags = {
-    Name = "production"
+    Name = var.name
   }
 }
 
@@ -29,7 +42,7 @@ resource "aws_route_table" "prod-route-table" {
   }
 
   tags = {
-    Name = "Prod"
+    Name = "${var.name}-public"
   }
 }
 
@@ -38,7 +51,7 @@ resource "aws_route_table" "prod-route-table" {
 resource "aws_subnet" "subnet-1" {
   vpc_id            = aws_vpc.prod-vpc.id
   cidr_block        = var.subnet_prefix[0].cidr_block
-  availability_zone = "us-east-1a"
+  availability_zone = local.az
 
   tags = {
     Name = var.subnet_prefix[0].name
@@ -86,7 +99,7 @@ resource "aws_security_group" "allow_web" {
   }
 
   tags = {
-    Name = "allow_web"
+    Name = "${var.name}-web"
   }
 }
 
@@ -94,7 +107,7 @@ resource "aws_security_group" "allow_web" {
 
 resource "aws_network_interface" "web-server-nic" {
   subnet_id       = aws_subnet.subnet-1.id
-  private_ips     = ["10.0.1.50"]
+  private_ips     = [local.server_ip]
   security_groups = [aws_security_group.allow_web.id]
 
 }
@@ -103,7 +116,7 @@ resource "aws_network_interface" "web-server-nic" {
 resource "aws_eip" "one" {
   domain                    = "vpc"
   network_interface         = aws_network_interface.web-server-nic.id
-  associate_with_private_ip = "10.0.1.50"
+  associate_with_private_ip = local.server_ip
   depends_on                = [aws_internet_gateway.gw]
 }
 
@@ -123,9 +136,9 @@ data "aws_ami" "ubuntu" {
 
 resource "aws_instance" "web-server-instance" {
   ami               = data.aws_ami.ubuntu.id
-  instance_type     = "t2.micro"
-  availability_zone = "us-east-1a"
-  key_name          = "main-key"
+  instance_type     = var.instance_type
+  availability_zone = local.az
+  key_name          = var.key_name
 
   network_interface {
     device_index         = 0
@@ -140,6 +153,6 @@ resource "aws_instance" "web-server-instance" {
                 sudo bash -c 'echo your very first web server > /var/www/html/index.html'
                 EOF
   tags = {
-    Name = "web-server"
+    Name = "${var.name}-server"
   }
 }
