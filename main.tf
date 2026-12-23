@@ -145,13 +145,8 @@ resource "aws_instance" "web" {
     network_interface_id = aws_network_interface.web.id
   }
 
-  user_data = <<-EOF
-                #!/bin/bash
-                sudo apt update -y
-                sudo apt install apache2 -y
-                sudo systemctl start apache2
-                sudo bash -c 'echo your very first web server > /var/www/html/index.html'
-                EOF
+  user_data = templatefile("${path.module}/templates/user_data.sh.tftpl", { name = var.name })
+
   tags = {
     Name = "${var.name}-server"
   }
