@@ -26,3 +26,20 @@ jobs:
         run: |
           tflint --init
           tflint --recursive -f compact
+
+  security:
+    runs-on: ubuntu-latest
+    env:
+      TRIVY_VERSION: 0.76.2
+    steps:
+      - uses: actions/checkout@v4
+      # Install the pinned release directly and check its checksum, rather
+      # than pulling a third-party action.
+      - name: Install Trivy
+        run: |
+          f=trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz
+          curl -sSLO https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/$f
+          curl -sSL https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_checksums.txt | grep " $f" | sha256sum -c
+          tar xzf $f trivy && sudo mv trivy /usr/local/bin/
+      - name: Scan for misconfigurations
+        run: trivy config --severity HIGH,CRITICAL --exit-code 1 .

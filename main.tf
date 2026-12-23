@@ -63,19 +63,12 @@ resource "aws_route_table_association" "public" {
   subnet_id      = aws_subnet.public.id
   route_table_id = aws_route_table.public.id
 }
-# 6. Create Security Group to allow port 22,80,443
+# 6. Create Security Group to allow web traffic
 resource "aws_security_group" "web" {
   name        = "allow_web_traffic"
   description = "Allow Web inbound traffic"
   vpc_id      = aws_vpc.main.id
 
-  ingress {
-    description = "HTTPS"
-    from_port   = 443
-    to_port     = 443
-    protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
-  }
   ingress {
     description = "HTTP"
     from_port   = 80
@@ -83,15 +76,9 @@ resource "aws_security_group" "web" {
     protocol    = "tcp"
     cidr_blocks = ["0.0.0.0/0"]
   }
-  ingress {
-    description = "SSH"
-    from_port   = 22
-    to_port     = 22
-    protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
-  }
 
   egress {
+    description = "Outbound for package installs and SSM"
     from_port   = 0
     to_port     = 0
     protocol    = "-1"
@@ -135,24 +122,58 @@ data "aws_ami" "ubuntu" {
 }
 
 resource "aws_instance" "web" {
-  ami               = data.aws_ami.ubuntu.id
-  instance_type     = var.instance_type
-  availability_zone = local.az
-  key_name          = var.key_name
+  ami                  = data.aws_ami.ubuntu.id
+  instance_type        = var.instance_type
+  availability_zone    = local.az
+  iam_instance_profile = aws_iam_instance_profile.web.name
+
+  # IMDSv2 only: metadata requests need a session token, which blocks the
+  # classic SSRF trick of reading instance credentials through the web app.
+  metadata_options {
+    http_endpoint = "enabled"
+    http_tokens   = "required"
+  }
+
+  root_block_device {
+    volume_type = "gp3"
+    volume_size = 8
+    encrypted   = true
+  }
 
   network_interface {
     device_index         = 0
     network_interface_id = aws_network_interface.web.id
   }
 
-  user_data = <<-EOF
-                #!/bin/bash
-                sudo apt update -y
-                sudo apt install apache2 -y
-                sudo systemctl start apache2
-                sudo bash -c 'echo your very first web server > /var/www/html/index.html'
-                EOF
+  user_data = templatefile("${path.module}/templates/user_data.sh.tftpl", { name = var.name })
+
   tags = {
     Name = "${var.name}-server"
   }
+}
+
+# Shell access goes through AWS Systems Manager Session Manager instead of
+# SSH: no port 22 open to the internet and no key pair to lose. Connect with
+#   aws ssm start-session --target <server_id>
+resource "aws_iam_role" "web" {
+  name = "${var.name}-web"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { Service = "ec2.amazonaws.com" }
+      Action    = "sts:AssumeRole"
+    }]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "ssm" {
+  role       = aws_iam_role.web.name
+  policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
+}
+
+resource "aws_iam_instance_profile" "web" {
+  name = "${var.name}-web"
+  role = aws_iam_role.web.name
 }
