@@ -63,7 +63,7 @@ resource "aws_route_table_association" "public" {
   subnet_id      = aws_subnet.public.id
   route_table_id = aws_route_table.public.id
 }
-# 6. Create Security Group to allow port 22,80,443
+# 6. Create Security Group to allow web traffic
 resource "aws_security_group" "web" {
   name        = "allow_web_traffic"
   description = "Allow Web inbound traffic"
@@ -80,13 +80,6 @@ resource "aws_security_group" "web" {
     description = "HTTP"
     from_port   = 80
     to_port     = 80
-    protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
-  }
-  ingress {
-    description = "SSH"
-    from_port   = 22
-    to_port     = 22
     protocol    = "tcp"
     cidr_blocks = ["0.0.0.0/0"]
   }
@@ -135,10 +128,10 @@ data "aws_ami" "ubuntu" {
 }
 
 resource "aws_instance" "web" {
-  ami               = data.aws_ami.ubuntu.id
-  instance_type     = var.instance_type
-  availability_zone = local.az
-  key_name          = var.key_name
+  ami                  = data.aws_ami.ubuntu.id
+  instance_type        = var.instance_type
+  availability_zone    = local.az
+  iam_instance_profile = aws_iam_instance_profile.web.name
 
   network_interface {
     device_index         = 0
@@ -155,4 +148,30 @@ resource "aws_instance" "web" {
   tags = {
     Name = "${var.name}-server"
   }
+}
+
+# Shell access goes through AWS Systems Manager Session Manager instead of
+# SSH: no port 22 open to the internet and no key pair to lose. Connect with
+#   aws ssm start-session --target <server_id>
+resource "aws_iam_role" "web" {
+  name = "${var.name}-web"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { Service = "ec2.amazonaws.com" }
+      Action    = "sts:AssumeRole"
+    }]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "ssm" {
+  role       = aws_iam_role.web.name
+  policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
+}
+
+resource "aws_iam_instance_profile" "web" {
+  name = "${var.name}-web"
+  role = aws_iam_role.web.name
 }

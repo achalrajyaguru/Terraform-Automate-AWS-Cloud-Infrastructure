@@ -35,9 +35,3 @@ variable "instance_type" {
   type        = string
   default     = "t3.micro"
 }
-
-variable "key_name" {
-  description = "Existing EC2 key pair for SSH. Leave null to launch without one."
-  type        = string
-  default     = null
-}
