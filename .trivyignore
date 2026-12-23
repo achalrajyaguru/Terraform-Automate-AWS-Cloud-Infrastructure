@@ -1,0 +1,4 @@
+# Unrestricted egress: the servers need outbound internet for apt and to
+# reach the SSM endpoints. Locking this down means a NAT gateway or VPC
+# endpoints, which cost more than this whole setup.
+AWS-0104
