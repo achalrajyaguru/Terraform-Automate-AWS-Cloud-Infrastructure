@@ -23,7 +23,7 @@ variable "vpc_cidr" {
 }
 
 variable "subnet_prefix" {
-  description = "Subnets to create: a CIDR block and a name for each."
+  description = "Public subnets to create, one per availability zone in turn. The server goes in the first."
   type = list(object({
     cidr_block = string
     name       = string

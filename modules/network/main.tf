@@ -28,9 +28,9 @@ resource "aws_internet_gateway" "this" {
 resource "aws_subnet" "public" {
   for_each = { for i, s in var.subnets : s.name => merge(s, { az = local.azs[i % length(local.azs)] }) }
 
-  vpc_id                  = aws_vpc.this.id
-  cidr_block              = each.value.cidr_block
-  availability_zone       = each.value.az
+  vpc_id            = aws_vpc.this.id
+  cidr_block        = each.value.cidr_block
+  availability_zone = each.value.az
 
   tags = { Name = "${var.name}-${each.key}" }
 }
