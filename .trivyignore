@@ -2,3 +2,11 @@
 # reach the SSM endpoints. Locking this down means a NAT gateway or VPC
 # endpoints, which cost more than this whole setup.
 AWS-0104
+
+# Public load balancer: it is the website's front door, so it has to be.
+AWS-0053
+
+# HTTP listener without HTTPS: TLS needs a domain and an ACM certificate,
+# which this demo doesn't have. With a domain, add a 443 listener with the
+# certificate and switch this one to a redirect.
+AWS-0054
