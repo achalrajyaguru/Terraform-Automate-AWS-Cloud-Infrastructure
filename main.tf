@@ -152,10 +152,3 @@ output "server_private_ip" {
 output "server_id" {
   value = aws_instance.web-server-instance.id
 }
-
-
-resource "<provider>_<resource_type>" "name" {
-    config options.....
-    key = "value"
-    key2 = "another value"
-}
