@@ -1,19 +1,3 @@
-terraform {
-  required_version = ">= 1.7"
-
-  required_providers {
-    aws = {
-      source  = "hashicorp/aws"
-      version = "~> 6.0"
-    }
-  }
-}
-
-# Credentials come from the usual AWS places (aws configure / AWS_PROFILE /
-# environment variables), never from this file.
-provider "aws" {
-  region = "us-east-1"
-}
 # 1. Create vpc
 
 resource "aws_vpc" "prod-vpc" {
@@ -27,7 +11,6 @@ resource "aws_vpc" "prod-vpc" {
 
 resource "aws_internet_gateway" "gw" {
   vpc_id = aws_vpc.prod-vpc.id
-
 
 }
 # 3. Create Custom Route Table
@@ -51,16 +34,6 @@ resource "aws_route_table" "prod-route-table" {
 }
 
 # 4. Create a Subnet
-# terraform.tfvars always set subnet_prefix but it was never declared, so
-# Terraform warned and ignored it. Now the first entry drives the subnet.
-
-variable "subnet_prefix" {
-  description = "Subnets to create: a CIDR block and a name for each."
-  type = list(object({
-    cidr_block = string
-    name       = string
-  }))
-}
 
 resource "aws_subnet" "subnet-1" {
   vpc_id            = aws_vpc.prod-vpc.id
@@ -134,10 +107,6 @@ resource "aws_eip" "one" {
   depends_on                = [aws_internet_gateway.gw]
 }
 
-output "server_public_ip" {
-  value = aws_eip.one.public_ip
-}
-
 # 9. Create Ubuntu server and install/enable apache2
 
 # The old hard-coded AMI was a 2020 Ubuntu 18.04 image that only existed in
@@ -173,15 +142,4 @@ resource "aws_instance" "web-server-instance" {
   tags = {
     Name = "web-server"
   }
-}
-
-
-
-output "server_private_ip" {
-  value = aws_instance.web-server-instance.private_ip
-
-}
-
-output "server_id" {
-  value = aws_instance.web-server-instance.id
 }
