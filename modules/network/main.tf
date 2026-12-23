@@ -32,6 +32,10 @@ resource "aws_subnet" "public" {
   cidr_block        = each.value.cidr_block
   availability_zone = each.value.az
 
+  # Instances ask for a public IP in their launch template when they need
+  # one, rather than every subnet handing them out.
+  map_public_ip_on_launch = false
+
   tags = { Name = "${var.name}-${each.key}" }
 }
 
