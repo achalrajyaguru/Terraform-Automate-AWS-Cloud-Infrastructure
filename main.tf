@@ -127,6 +127,19 @@ resource "aws_instance" "web" {
   availability_zone    = local.az
   iam_instance_profile = aws_iam_instance_profile.web.name
 
+  # IMDSv2 only: metadata requests need a session token, which blocks the
+  # classic SSRF trick of reading instance credentials through the web app.
+  metadata_options {
+    http_endpoint = "enabled"
+    http_tokens   = "required"
+  }
+
+  root_block_device {
+    volume_type = "gp3"
+    volume_size = 8
+    encrypted   = true
+  }
+
   network_interface {
     device_index         = 0
     network_interface_id = aws_network_interface.web.id
