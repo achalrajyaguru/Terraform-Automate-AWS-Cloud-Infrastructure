@@ -9,10 +9,10 @@ terraform {
   }
 }
 
+# Credentials come from the usual AWS places (aws configure / AWS_PROFILE /
+# environment variables), never from this file.
 provider "aws" {
-  region     = "us-east-1"
-  access_key = "specify your access key"
-  secret_key = "specify your secret key"
+  region = "us-east-1"
 }
 # 1. Create vpc
 
