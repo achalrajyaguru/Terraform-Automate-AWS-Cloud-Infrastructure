@@ -144,6 +144,23 @@ terraform destroy
 
 Outputs: `url`, `asg_name`, `vpc_id`, `subnet_ids`.
 
+### What it costs
+
+Roughly, in us-east-1 with the defaults:
+
+| | per month |
+|---|---|
+| Application Load Balancer | ~$16 + traffic |
+| 2 × t3.micro | ~$15 (one is free-tier eligible on new accounts) |
+| Public IPv4 addresses (ALB + instances) | ~$3.60 each |
+| NAT gateway | $0: deliberately not used |
+
+Leaving out the NAT gateway saves about $32/month. The trade-off is that instances need public IPs to reach apt and SSM. Their security group still only lets the load balancer in.
+
+## Upgrading from the old version
+
+If you applied the 2020 config, `moved.tf` maps the old addresses (`aws_vpc.prod-vpc`, `aws_subnet.subnet-1`, …) to their new homes in the modules, so the VPC, gateway, route table and subnet are kept. The single instance, its network interface, its elastic IP and the old security group have no equivalent in the new design, so they are destroyed and replaced by the load-balanced group. Run `terraform plan` first and read it.
+
 ## What I'd add next
 
 - HTTPS: an ACM certificate and a 443 listener, with port 80 redirecting to it. It needs a domain.
